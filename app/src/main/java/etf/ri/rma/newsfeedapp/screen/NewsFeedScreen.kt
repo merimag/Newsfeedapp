@@ -27,6 +27,7 @@ import etf.ri.rma.newsfeedapp.screen.NewsList
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
+import etf.ri.rma.newsfeedapp.model.NewsItem
 import etf.ri.rma.newsfeedapp.ui.theme.Crna
 import etf.ri.rma.newsfeedapp.ui.theme.Crvena
 import etf.ri.rma.newsfeedapp.ui.theme.DZelena
@@ -39,7 +40,7 @@ fun FilterChips(kategorija:String, izabranaKategorija:(String)->Unit){
     val dugme = if (isSystemInDarkTheme()) Crna else Narandzasta
     val neodabranaLabela = Color.White
 
-    val categories= listOf("Sve","Politika","Sport","Nauka/tehnologija","Lifestyle")
+    val categories= listOf("Sve","Politika","Sport","Nauka/tehnologija","Lifestyle",)
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 100.dp),
         modifier = Modifier.padding(8.dp),
@@ -74,14 +75,60 @@ fun FilterChips(kategorija:String, izabranaKategorija:(String)->Unit){
     }
 }
 @Composable
-fun NewsFeedScreen(){
-    var izabranaKategorija by remember{ mutableStateOf("Sve")}
-    val sve= NewsData.getAllNews()
-    val odabrano= if(izabranaKategorija=="Sve") sve
-    else sve.filter{ it.category==izabranaKategorija}
-   Column (modifier=Modifier.fillMaxSize().padding(16.dp),
-        verticalArrangement=Arrangement.spacedBy(20.dp)){
-        FilterChips(izabranaKategorija){ izabranaKategorija=it}
-        NewsList(odabrano,izabranaKategorija)
+fun NewsFeedScreen() {
+    var izabranaKategorija by remember { mutableStateOf("Sve") }
+    var sortiranje by remember {mutableStateOf<String?>(null)}
+
+    val sve = NewsData.getAllNews()
+    val filtrirano = if (izabranaKategorija == "Sve") sve
+    else sve.filter { it.category == izabranaKategorija }
+
+    fun sortirajDatum(datum: String): Triple<Int, Int, Int>? {
+        return try {
+            val dijelovi = datum.split(".")
+            val dan = dijelovi[0].toInt()
+            val mjesec = dijelovi[1].toInt()
+            val godina = dijelovi[2].toInt()
+            Triple(godina, mjesec, dan)
+        } catch (e: Exception) {
+            null
+        }
+    }
+    val odabrano = when(sortiranje){
+        "asc"-> filtrirano.sortedBy{it.publishedDate}
+        "desc"->filtrirano.sortedByDescending{it.publishedDate }
+        else -> filtrirano
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        FilterChips(izabranaKategorija) { izabranaKategorija = it }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = sortiranje == "asc",
+                onClick = {
+                    sortiranje = if (sortiranje == "asc") null else "asc"
+                },
+                label = { Text("Datum ⇩") },
+                modifier = Modifier.testTag("sort_chip_date_asc")
+            )
+            FilterChip(
+                selected = sortiranje == "desc",
+                onClick = {
+                    sortiranje = if (sortiranje == "desc") null else "desc"
+                },
+                label = { Text("Datum ⇩") },
+                modifier = Modifier.testTag("sort_chip_date_desc")
+            )
+        }
+        NewsList(odabrano, izabranaKategorija)
     }
 }
+
+
+
