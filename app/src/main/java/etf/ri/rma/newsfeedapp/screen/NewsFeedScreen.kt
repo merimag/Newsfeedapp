@@ -18,20 +18,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-import etf.ri.rma.newsfeedapp.model.NewsItem
-=======
-=======
->>>>>>> Stashed changes
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import etf.ri.rma.newsfeedapp.data.NewsData
-<<<<<<< Updated upstream
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
 import etf.ri.rma.newsfeedapp.ui.theme.Crna
 import etf.ri.rma.newsfeedapp.ui.theme.Narandzasta
 import java.time.LocalDate
@@ -49,16 +39,8 @@ fun FilterChips(
     val odabranaLabela = Color.White
     val dugme = if (isSystemInDarkTheme()) Crna else Narandzasta
     val neodabranaLabela = Color.White
+    val categories = listOf("Sve", "Politika", "Sport", "Nauka/tehnologija", "Lifestyle")
 
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-    val categories= listOf("Sve","Politika","Sport","Nauka/tehnologija","Lifestyle",)
-=======
-    val categories = listOf("Sve", "Politika", "Sport", "Nauka/tehnologija", "Lifestyle")
->>>>>>> Stashed changes
-=======
-    val categories = listOf("Sve", "Politika", "Sport", "Nauka/tehnologija", "Lifestyle")
->>>>>>> Stashed changes
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 100.dp),
         modifier = Modifier.padding(8.dp),
@@ -114,36 +96,8 @@ fun FilterChips(
 
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-fun NewsFeedScreen() {
-    var izabranaKategorija by remember { mutableStateOf("Sve") }
-    var sortiranje by remember {mutableStateOf<String?>(null)}
-
-    val sve = NewsData.getAllNews()
-    val filtrirano = if (izabranaKategorija == "Sve") sve
-    else sve.filter { it.category == izabranaKategorija }
-
-    fun sortirajDatum(datum: String): Triple<Int, Int, Int>? {
-        return try {
-            val dijelovi = datum.split(".")
-            val dan = dijelovi[0].toInt()
-            val mjesec = dijelovi[1].toInt()
-            val godina = dijelovi[2].toInt()
-            Triple(godina, mjesec, dan)
-        } catch (e: Exception) {
-            null
-        }
-    }
-    val odabrano = when(sortiranje){
-        "asc"-> filtrirano.sortedBy{it.publishedDate}
-        "desc"->filtrirano.sortedByDescending{it.publishedDate }
-        else -> filtrirano
-    }
-=======
-=======
->>>>>>> Stashed changes
 fun NewsFeedScreen(navController: NavController) {
+
     val sveVijesti = remember { NewsData.getAllNews() }
     val prikazaneVijesti = remember(
         FilterState.selectedCategory,
@@ -151,10 +105,9 @@ fun NewsFeedScreen(navController: NavController) {
         FilterState.unwantedWords
     ) {
         val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
-
         val filtered = sveVijesti.filter { vijest ->
-            val byCategory = FilterState.selectedCategory == "Sve" || vijest.category == FilterState.selectedCategory
-
+            val byCategory =
+                FilterState.selectedCategory == "Sve" || vijest.category == FilterState.selectedCategory
             val byDateRange = FilterState.dateRange?.let { range ->
                 try {
                     val dates = range.split(";")
@@ -174,17 +127,16 @@ fun NewsFeedScreen(navController: NavController) {
             } ?: true
 
             val byUnwantedWords = FilterState.unwantedWords.none { word ->
-                vijest.title.contains(word, ignoreCase = true) || vijest.snippet.contains(word, ignoreCase = true)
+                vijest.title.contains(word, ignoreCase = true) || vijest.snippet.contains(
+                    word,
+                    ignoreCase = true
+                )
             }
             byCategory && byDateRange && byUnwantedWords
         }
         filtered
     }
 
-<<<<<<< Updated upstream
->>>>>>> Stashed changes
-=======
->>>>>>> Stashed changes
 
     Column(
         modifier = Modifier
@@ -192,35 +144,7 @@ fun NewsFeedScreen(navController: NavController) {
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)
     ) {
-<<<<<<< Updated upstream
-<<<<<<< Updated upstream
-        FilterChips(izabranaKategorija) { izabranaKategorija = it }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = sortiranje == "asc",
-                onClick = {
-                    sortiranje = if (sortiranje == "asc") null else "asc"
-                },
-                label = { Text("Datum ⇩") },
-                modifier = Modifier.testTag("sort_chip_date_asc")
-            )
-            FilterChip(
-                selected = sortiranje == "desc",
-                onClick = {
-                    sortiranje = if (sortiranje == "desc") null else "desc"
-                },
-                label = { Text("Datum ⇩") },
-                modifier = Modifier.testTag("sort_chip_date_desc")
-            )
-        }
-        NewsList(odabrano, izabranaKategorija)
-    }
-}
-
-
-
-=======
         FilterChips(FilterState.selectedCategory, { category ->
             FilterState.selectedCategory = category
         }) {
@@ -231,32 +155,14 @@ fun NewsFeedScreen(navController: NavController) {
             vijesti = prikazaneVijesti,
             odabranaKategorija = FilterState.selectedCategory,
             onNewsClick = { newsId ->
+
                 navController.navigate("/details/$newsId") {
-                    popUpTo("/home"){ inclusive =false}
+                    popUpTo("/home") {
+                        inclusive = false
+                    }
                 }
+
             }
         )
     }
 }
-
->>>>>>> Stashed changes
-=======
-        FilterChips(FilterState.selectedCategory, { category ->
-            FilterState.selectedCategory = category
-        }) {
-            navController.navigate("/filters")
-        }
-
-        NewsList(
-            vijesti = prikazaneVijesti,
-            odabranaKategorija = FilterState.selectedCategory,
-            onNewsClick = { newsId ->
-                navController.navigate("/details/$newsId") {
-                    popUpTo("/home"){ inclusive =false}
-                }
-            }
-        )
-    }
-}
-
->>>>>>> Stashed changes
