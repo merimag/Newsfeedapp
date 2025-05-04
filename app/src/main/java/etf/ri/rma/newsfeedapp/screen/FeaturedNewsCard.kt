@@ -15,7 +15,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.ModifierLocalBeyondBoundsLayout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,54 +22,50 @@ import androidx.compose.ui.unit.dp
 import etf.ri.rma.newsfeedapp.model.NewsItem
 import etf.ri.rma.newsfeedapp.R
 import androidx.compose.foundation.Image
-import androidx.compose.ui.res.painterResource
 
 @Composable
-fun FeaturedNewsCard(vijest:NewsItem, modifier:Modifier=Modifier){
+fun FeaturedNewsCard(vijest: NewsItem, modifier: Modifier = Modifier) {
     Column(
-        modifier=Modifier
-        .fillMaxWidth()
-        .padding(8.dp)
-
-
-    ){
-        // U ovom boxu na kraju staviti sliku
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(8.dp)
+    ) {
         Box(
-            modifier= Modifier
+            modifier = Modifier
                 .fillMaxWidth()
                 .height(180.dp)
                 .background(Color.LightGray),
-                contentAlignment=Alignment.Center
+            contentAlignment = Alignment.Center
 
-        ){
+        ) {
             Image(
                 painter = painterResource(id = R.drawable.slikafeatured),
                 contentDescription = "Slika koja stoji trenutno (image)",
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize())
+                modifier = Modifier.fillMaxSize()
+            )
         }
-        Spacer(modifier=Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             vijest.title,
-            fontWeight=FontWeight.Bold,
-            style=MaterialTheme.typography.titleLarge,
-            maxLines=2,
-            overflow=TextOverflow.Ellipsis
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier=Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             vijest.snippet,
-            style=MaterialTheme.typography.bodyMedium,
-            maxLines=3,
-            overflow=TextOverflow.Ellipsis
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis
         )
-        Spacer(modifier=Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
-            vijest.source+" • "+vijest.publishedDate,
-            style=MaterialTheme.typography.bodySmall,
-            maxLines=1,
-            color=Color.Gray
+            vijest.source + " • " + vijest.publishedDate,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            color = Color.Gray
         )
-
     }
 }

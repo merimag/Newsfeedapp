@@ -1,7 +1,6 @@
 package etf.ri.rma.newsfeedapp.screen
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,13 +25,12 @@ import etf.ri.rma.newsfeedapp.R
 import etf.ri.rma.newsfeedapp.model.NewsItem
 
 @Composable
-fun StandardNewsCard(vijest:NewsItem, modifier:Modifier=Modifier) {
+fun StandardNewsCard(vijest: NewsItem, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(8.dp)
     ) {
-        // Dodati ovdje sliku na kraju
         Box(
             modifier = Modifier
                 .size(130.dp),
@@ -72,4 +70,3 @@ fun StandardNewsCard(vijest:NewsItem, modifier:Modifier=Modifier) {
 
     }
 }
-
