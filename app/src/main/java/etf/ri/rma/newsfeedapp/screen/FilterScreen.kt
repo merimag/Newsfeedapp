@@ -23,6 +23,7 @@ import etf.ri.rma.newsfeedapp.ui.theme.Narandzasta
 import java.time.LocalDate
 
 
+
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,19 +35,17 @@ fun FilterScreen(
     val dugme = if (isSystemInDarkTheme()) Crna else Narandzasta
     val neodabranaLabela = Color.White
 
-
-    var izabranaKategorija by remember { mutableStateOf(FilterState.selectedCategory) }
     var prikaziDateRangePicker by remember { mutableStateOf(false) }
 
-    var dateRangeText by remember {
+    var dateRangeText by remember(FilterState.dateRange.value) {
         mutableStateOf(
-            FilterState.dateRange?.let { range ->
-                try{
+            FilterState.dateRange.value?.let { range ->
+                try {
                     val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
                     val datumi = range.split(";")
                     if (datumi.size == 2) {
-                        val pocetak = LocalDate.parse(datumi[0], DateTimeFormatter.ofPattern("dd-MM-yyyy"))
-                        val kraj = LocalDate.parse(datumi[1], DateTimeFormatter.ofPattern("dd-MM-yyyy"))
+                        val pocetak = LocalDate.parse(datumi[0], formatter)
+                        val kraj = LocalDate.parse(datumi[1], formatter)
                         "${formatter.format(pocetak)};${formatter.format(kraj)}"
                     } else {
                         "Izaberite raspon datuma"
@@ -59,9 +58,8 @@ fun FilterScreen(
         )
     }
 
-
-    var nezeljeneRijeci by remember { mutableStateOf(FilterState.unwantedWords.toMutableStateList()) }
     var nezeljeneRijeciInput by remember { mutableStateOf("") }
+
 
     val dateRangePickerState = rememberDateRangePickerState(
         initialDisplayMode = DisplayMode.Picker
@@ -73,14 +71,16 @@ fun FilterScreen(
             onDismiss = { prikaziDateRangePicker = false },
             onConfirm = {
                 val pocetniDatum = dateRangePickerState.selectedStartDateMillis
-                val krajnjiDatum= dateRangePickerState.selectedEndDateMillis
+                val krajnjiDatum = dateRangePickerState.selectedEndDateMillis
 
                 if (pocetniDatum != null && krajnjiDatum != null) {
                     val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
                     val pocetak = Instant.ofEpochMilli(pocetniDatum).atZone(ZoneId.systemDefault()).toLocalDate()
                     val kraj = Instant.ofEpochMilli(krajnjiDatum).atZone(ZoneId.systemDefault()).toLocalDate()
 
-                    dateRangeText = "${formatter.format(pocetak)};${formatter.format(kraj)}"
+                    val newDateRange = "${formatter.format(pocetak)};${formatter.format(kraj)}"
+                    FilterState.dateRange.value = newDateRange
+                    dateRangeText = newDateRange
                 }
                 prikaziDateRangePicker = false
             }
@@ -98,12 +98,37 @@ fun FilterScreen(
         ) {
             item {
                 FilterChips(
-                    selectedCategory = izabranaKategorija,
-                    onCategorySelected = { category -> izabranaKategorija = category }
+                    selectedCategory = FilterState.selectedCategory.value,
+                    onCategorySelected = { category -> FilterState.selectedCategory.value = category }
                 )
             }
 
             item {
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = FilterState.showFeaturedOnly.value,
+                        onCheckedChange = { FilterState.showFeaturedOnly.value = it },
+                        modifier = Modifier.testTag("filter_show_featured_only_checkbox")
+                    )
+                    Text("Prikaži samo istaknute vijesti")
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                TextField(
+                    value = FilterState.searchQuery.value,
+                    onValueChange = { FilterState.searchQuery.value = it },
+                    label = { Text("Pretraži naslov/sadržaj") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("filter_search_field"),
+                    singleLine = true
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -121,7 +146,7 @@ fun FilterScreen(
                     Button(
                         onClick = { prikaziDateRangePicker = true },
                         modifier = Modifier.testTag("filter_daterange_button"),
-                        colors=ButtonDefaults.buttonColors(
+                        colors = ButtonDefaults.buttonColors(
                             containerColor = Narandzasta,
                             contentColor = BeharBijela
                         )
@@ -162,30 +187,30 @@ fun FilterScreen(
                             onClick = {
                                 val word = nezeljeneRijeciInput.trim()
                                 if (word.isNotEmpty()) {
-                                    val exists = nezeljeneRijeci.any { it.equals(word, ignoreCase = true) }
+                                    val exists = FilterState.unwantedWords.any { it.equals(word, ignoreCase = true) }
                                     if (!exists) {
-                                        nezeljeneRijeci.add(word)
+                                        FilterState.unwantedWords.add(word)
                                     }
                                     nezeljeneRijeciInput = ""
                                 }
                             },
                             modifier = Modifier.testTag("filter_unwanted_add_button"),
-                                    colors=ButtonDefaults.buttonColors(
-                                    containerColor = Narandzasta,
-                                      contentColor = BeharBijela
-                        )
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = Narandzasta,
+                                contentColor = BeharBijela
+                            )
                         ) {
                             Text("Dodaj")
                         }
                     }
 
-                    if (nezeljeneRijeci.isNotEmpty()) {
+                    if (FilterState.unwantedWords.isNotEmpty()) {
                         Column(
                             modifier = Modifier
                                 .padding(top = 8.dp)
                                 .testTag("filter_unwanted_list")
                         ) {
-                            nezeljeneRijeci.forEach { word ->
+                            FilterState.unwantedWords.forEach { word ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
@@ -196,7 +221,7 @@ fun FilterScreen(
                                     Spacer(modifier = Modifier.weight(1f))
                                     IconButton(
                                         onClick = {
-                                            nezeljeneRijeci.remove(word)
+                                            FilterState.unwantedWords.remove(word)
                                         }
                                     ) {
                                         Icon(
@@ -213,21 +238,31 @@ fun FilterScreen(
         }
 
         Button(
-            onClick = {
-                val rangeToApply = if (dateRangeText != "Izaberite raspon datuma") dateRangeText else null
-                FilterState.applyFilters(izabranaKategorija, rangeToApply, nezeljeneRijeci.toList(), true)
-                onBack()
-            },
+            onClick = onBack,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
                 .testTag("filter_apply_button"),
-            colors=ButtonDefaults.buttonColors(
+            colors = ButtonDefaults.buttonColors(
                 containerColor = Narandzasta,
                 contentColor = BeharBijela
             )
         ) {
             Text("Primijeni filtere")
+        }
+
+        Button(
+            onClick = { FilterState.resetFilters() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+                .testTag("filter_reset_button"),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Narandzasta,
+                contentColor = BeharBijela
+            )
+        ) {
+            Text("Resetuj filtere")
         }
     }
 }
@@ -278,13 +313,16 @@ fun FilterChips(
     val neodabranaLabela = Color.White
 
 
-    val categories = listOf("Sve", "Politika", "Sport", "Nauka/tehnologija", "Lifestyle")
+    val categories = listOf("Sve", "Politika", "Sport", "Ekonomija", "Tehnologija", "Nauka", "Zdravlje", "Zabava")
     val tagMap = mapOf(
         "Sve" to "filter_chip_all",
         "Politika" to "filter_chip_pol",
         "Sport" to "filter_chip_spo",
-        "Nauka/tehnologija" to "filter_chip_sci",
-        "Lifestyle" to "filter_chip_lifestyle"
+        "Ekonomija" to "filter_chip_ekonomija",
+        "Tehnologija" to "filter_chip_tehnologija",
+        "Nauka" to "filter_chip_nauka",
+        "Zdravlje" to "filter_chip_zdravlje",
+        "Zabava" to "filter_chip_zabava"
     )
 
 

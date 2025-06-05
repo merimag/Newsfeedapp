@@ -1,28 +1,22 @@
 package etf.ri.rma.newsfeedapp.screen
 
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 
 
 object FilterState {
-    var selectedCategory: String by mutableStateOf("Sve")
-    var dateRange: String? by mutableStateOf(null)
-    var unwantedWords: SnapshotStateList<String> = SnapshotStateList()
+    val selectedCategory = mutableStateOf("Sve")
+    val showFeaturedOnly = mutableStateOf(false)
+    val searchQuery = mutableStateOf("")
+    val dateRange = mutableStateOf<String?>(null)
+    val unwantedWords = mutableStateListOf<String>()
 
-
-
-    fun applyFilters(category: String, dateRange: String?, words: List<String>, apply: Boolean) {
-        this.selectedCategory = category
-        this.dateRange = dateRange
-        unwantedWords.clear()
-        unwantedWords.addAll(words)
-    }
 
     fun resetFilters() {
-        selectedCategory = "Sve"
-        dateRange = null
+        selectedCategory.value = "Sve"
+        showFeaturedOnly.value = false
+        searchQuery.value = ""
+        dateRange.value = null
         unwantedWords.clear()
     }
 }

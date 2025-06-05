@@ -1,6 +1,6 @@
 package etf.ri.rma.newsfeedapp.screen
 
-import androidx.compose.foundation.clickable
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +17,10 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextAlign
 
+
+import androidx.compose.foundation.layout.*
+
+
 @Composable
 fun NewsList(
     vijesti: List<NewsItem>,
@@ -25,24 +29,21 @@ fun NewsList(
 ) {
     LazyColumn(
         modifier = Modifier.testTag("news_list"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = PaddingValues(vertical = 8.dp) // Dodajte malo paddinga
     ) {
         if (vijesti.isEmpty()) {
             item {
-                val message = if (odabranaKategorija == "Sve") {
-                    "Nema pronađenih vijesti"
-                } else {
-                    "Nema pronađenih vijesti u kategoriji $odabranaKategorija"
-                }
 
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(16.dp)
+                        .height(200.dp), // Dajte joj neku visinu
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = message,
+                        text = "Nema pronađenih vijesti u trenutnoj selekciji.",
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("empty_news_message")
@@ -52,17 +53,17 @@ fun NewsList(
         } else {
             items(
                 items = vijesti,
-                key = { it.id }
+                key = { it.uuid }
             ) { item ->
                 if (item.isFeatured) {
                     FeaturedNewsCard(
                         vijest = item,
-                        modifier = Modifier.clickable { onNewsClick(item.id) }
+                        onClick = { onNewsClick(item.uuid) }
                     )
                 } else {
                     StandardNewsCard(
                         vijest = item,
-                        modifier = Modifier.clickable { onNewsClick(item.id) }
+                        onClick = { onNewsClick(item.uuid) } 
                     )
                 }
             }

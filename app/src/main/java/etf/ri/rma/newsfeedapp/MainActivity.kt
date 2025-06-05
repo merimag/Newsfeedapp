@@ -1,5 +1,6 @@
 package etf.ri.rma.newsfeedapp
 
+import NewsDetailsScreen
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,16 +17,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import etf.ri.rma.newsfeedapp.data.network.ImagaDAO
 import etf.ri.rma.newsfeedapp.screen.FilterScreen
 import etf.ri.rma.newsfeedapp.screen.FilterState
-import etf.ri.rma.newsfeedapp.screen.NewsDetailsScreen
+import etf.ri.rma.newsfeedapp.data.network.NewsDAO
 
 
 class MainActivity : ComponentActivity() {
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val newsDao = NewsDAO()
+        newsDao.getAllStories()
+        val imageDao=ImagaDAO()
+
         FilterState.resetFilters()
+
         setContent {
             NewsfeedappTheme {
                 Surface(
@@ -44,7 +51,6 @@ class MainActivity : ComponentActivity() {
                         composable("/filters") {
                             FilterScreen(
                                 onBack = {
-
                                     navController.navigate("/home")
                                 }
                             )
@@ -55,7 +61,7 @@ class MainActivity : ComponentActivity() {
                         ) { backStackEntry ->
                             val newsId = backStackEntry.arguments?.getString("id")
                             if (newsId != null) {
-                                NewsDetailsScreen(newsId = newsId, navController = navController)
+                                NewsDetailsScreen(newsId = newsId, newsDAO=newsDao,navController=navController,imagaDAO=imageDao)
                             } else {
                                 navController.navigate("/home")
                             }

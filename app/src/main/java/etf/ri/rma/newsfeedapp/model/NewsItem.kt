@@ -1,12 +1,15 @@
 package etf.ri.rma.newsfeedapp.model
+import java.util.UUID
 
 data class NewsItem(
-    val id: String, // koristite kao key za lazylistu i neka bude jedinstveno za svaku vijest
+    val uuid: String = UUID.randomUUID().toString(),
     val title: String,
     val snippet: String,
-    val imageUrl: String?, // URL slike - ne koristi se sada
-    val category: String, // primjer "Politika", "Sport"
-    val isFeatured: Boolean, // Tip novosti “Featured” ili “Non featured”
+    val imageUrl: String?,
+    val category: String,
+    var isFeatured: Boolean,
     val source: String,
-    val publishedDate: String
+    val publishedDate: String,
+    var imageTags: List<String>? = emptyList()
 )
+

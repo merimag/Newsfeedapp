@@ -1,199 +1,252 @@
-package etf.ri.rma.newsfeedapp.screen
-
 import android.os.Build
+import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import etf.ri.rma.newsfeedapp.data.NewsData
+import coil.compose.AsyncImage
+import etf.ri.rma.newsfeedapp.data.network.NewsDAO
+import etf.ri.rma.newsfeedapp.data.network.ImagaDAO
+import etf.ri.rma.newsfeedapp.data.network.exception.InvalidImageURLException
+import etf.ri.rma.newsfeedapp.data.network.exception.InvalidUUIDException
 import etf.ri.rma.newsfeedapp.model.NewsItem
+import etf.ri.rma.newsfeedapp.screen.StandardNewsCard
 import etf.ri.rma.newsfeedapp.ui.theme.BeharBijela
 import etf.ri.rma.newsfeedapp.ui.theme.Narandzasta
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.time.temporal.ChronoUnit
-import kotlin.math.abs
+import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
 fun NewsDetailsScreen(
     newsId: String,
-    navController: NavController
+    navController: NavController,
+    newsDAO: NewsDAO,
+    imagaDAO: ImagaDAO
 ) {
-    val newsItem = remember(newsId) {
-        NewsData.getAllNews().find { it.id == newsId }
-    }
+    val newsItem = remember(newsId) { newsDAO.getAllStories().find { it.uuid == newsId } }
 
-    if (newsItem == null) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text("Vijest nije pronađena.", style = MaterialTheme.typography.bodyLarge)
-            Spacer(modifier = Modifier.height(16.dp))
-            Button(
-                onClick = {
-                    navController.navigate("/home")
+    var imageTags by remember { mutableStateOf<List<String>>(emptyList()) }
+    var tagsLoading by remember { mutableStateOf(false) }
+    var tagsError by remember { mutableStateOf<String?>(null) }
+
+    var similarNews by remember { mutableStateOf<List<NewsItem>>(emptyList()) }
+    var similarNewsLoading by remember { mutableStateOf(false) }
+    var similarNewsError by remember { mutableStateOf<String?>(null) }
+
+    val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(newsItem?.imageUrl) {
+        newsItem?.imageUrl?.let { url ->
+            tagsLoading = true
+            tagsError = null
+            coroutineScope.launch {
+                try {
+                    val tags = imagaDAO.getTags(url)
+                    imageTags = tags
+                    Log.d("NewsDetailsScreen", "Image tags fetched: $tags")
+                } catch (e: InvalidImageURLException) {
+                    tagsError = "Greška URL-a slike: ${e.localizedMessage}"
+                    Log.e("NewsDetailsScreen", "Invalid image URL: ${e.message}", e)
+                } catch (e: Exception) {
+                    tagsError = "Greška pri dohvaćanju tagova: ${e.localizedMessage}"
+                    Log.e("NewsDetailsScreen", "Error fetching image tags: ${e.message}", e)
+                } finally {
+                    tagsLoading = false
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(newsId) {
+        similarNewsLoading = true
+        similarNewsError = null
+        coroutineScope.launch {
+            try {
+                val similar = newsDAO.getSimilarStories(newsId)
+                similarNews = similar
+                Log.d("NewsDetailsScreen", "Similar news fetched: ${similar.size}")
+            } catch (e: InvalidUUIDException) {
+                similarNewsError = "Greška UUID-a: ${e.localizedMessage}"
+                Log.e("NewsDetailsScreen", "Invalid UUID for similar stories: ${e.message}", e)
+            } catch (e: Exception) {
+                similarNewsError = "Greška pri dohvaćanju sličnih vijesti: ${e.localizedMessage}"
+                Log.e("NewsDetailsScreen", "Error fetching similar news: ${e.message}", e)
+            } finally {
+                similarNewsLoading = false
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(newsItem?.title ?: "Detalji vijesti") },
+                navigationIcon = {
+                    IconButton(onClick = { navController.popBackStack() }) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Nazad")
+                    }
+                }
+            )
+        }
+    ) { paddingValues ->
+        newsItem?.let { news ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Text("Nazad na vijesti")
-            }
-        }
-        return
-    }
+                item {
+                    if (!news.imageUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = news.imageUrl,
+                            contentDescription = "Slika vijesti: ${news.title}",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(200.dp),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                }
 
+                item {
+                    Text(
+                        text = news.title,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("details_title")
+                    )
+                }
 
-    val povezaneNews by produceState<List<NewsItem>>(
-        initialValue = emptyList(),
-        newsItem.id
-    ) {
-        val formatter = DateTimeFormatter.ofPattern("dd-MM-yyyy")
+                item {
+                    Column {
+                        Text(
+                            text = "Kategorija: ${news.category}",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.testTag("details_category")
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Izvor: ${news.source}",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.testTag("details_source")
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Datum objave: ${news.publishedDate}",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.testTag("details_date")
+                        )
+                    }
+                }
 
-        val trenutneDate = try {
-            LocalDate.parse(newsItem.publishedDate, formatter)
-        } catch (e: DateTimeParseException) {
-            null
-        }
+                item {
+                    Text(
+                        text = news.snippet,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.testTag("details_snippet")
+                    )
+                }
 
-        if (trenutneDate == null) {
-            value = emptyList()
-        } else {
-            val kategorijaNews = NewsData.getAllNews()
-                .filter { it.category == newsItem.category }
+                item {
+                    Column {
+                        Text(
+                            text = "Tagovi slike:",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
 
-            val sortiraneSaTrenutnom = kategorijaNews
-                .sortedWith(
-                    compareBy<NewsItem> {
-                        try {
-                            val povezaneDate = LocalDate.parse(it.publishedDate, formatter)
-
-                            abs(ChronoUnit.DAYS.between(trenutneDate, povezaneDate))
-                        } catch (e: DateTimeParseException) {
-
-                            Long.MAX_VALUE
-                        }
-                    }.thenBy { it.title }
-                )
-
-
-            val rezultat = sortiraneSaTrenutnom
-                .dropWhile { it.id == newsItem.id }
-                .take(2)
-
-            value = rezultat
-        }
-    }
-
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
-            .verticalScroll(rememberScrollState())
-    ) {
-
-        Text(
-            text = newsItem.title,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .fillMaxWidth()
-                .testTag("details_title")
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "Kategorija: ${newsItem.category}",
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.testTag("details_category")
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Izvor: ${newsItem.source}",
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.testTag("details_source")
-        )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = "Datum objave: ${newsItem.publishedDate}",
-            style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.testTag("details_date")
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Text(
-            text = newsItem.snippet,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.testTag("details_snippet")
-        )
-
-
-        if (povezaneNews.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(24.dp))
-            Text(
-                text = "Povezane vijesti iz iste kategorije:",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            povezaneNews.forEachIndexed { index, relatedItem ->
-                Text(
-                    text = relatedItem.title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    textDecoration = TextDecoration.Underline,
-                    color = Color.DarkGray,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable {
-                            navController.navigate("/details/${relatedItem.id}") {
-                                popUpTo("/home") { inclusive = false }
+                        when {
+                            tagsLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                            tagsError != null -> Text("Greška: $tagsError", color = MaterialTheme.colorScheme.error)
+                            imageTags.isNotEmpty() -> {
+                                FlowRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    imageTags.forEach { tag ->
+                                        AssistChip(onClick = {}, label = { Text(tag) })
+                                    }
+                                }
                             }
+                            else -> Text("Nema dostupnih tagova za ovu sliku.")
                         }
-                        .padding(vertical = 4.dp)
-                        .testTag("related_news_title_${index + 1}")
-                )
+                    }
+                }
+
+                item {
+                    Column {
+                        Text(
+                            text = "Slične vijesti:",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        when {
+                            similarNewsLoading -> CircularProgressIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
+                            similarNewsError != null -> Text("Greška: $similarNewsError", color = MaterialTheme.colorScheme.error)
+                            similarNews.isNotEmpty() -> {
+                                similarNews.forEach { similarItem ->
+                                    StandardNewsCard(vijest = similarItem) {
+                                        navController.navigate("/details/${similarItem.uuid}") {
+                                            popUpTo("/home") { inclusive = false }
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                }
+                            }
+                            else -> Text("Nema sličnih vijesti.")
+                        }
+                    }
+                }
+
+                item {
+                    Button(
+                        onClick = { navController.popBackStack() },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp)
+                            .testTag("details_close_button"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Narandzasta,
+                            contentColor = BeharBijela
+                        )
+                    ) {
+                        Text("Zatvori detalje")
+                    }
+                }
             }
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        Button(
-            onClick = {
-                navController.navigate("/home")
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 16.dp)
-                .testTag("details_close_button"),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Narandzasta,
-                contentColor = BeharBijela
-            )
-        ) {
-            Text("Zatvori detalje")
+        } ?: run {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues)
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text("Vijest nije pronađena.", style = MaterialTheme.typography.headlineSmall)
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = { navController.popBackStack() }) {
+                    Text("Nazad na News Feed")
+                }
+            }
         }
     }
 }
