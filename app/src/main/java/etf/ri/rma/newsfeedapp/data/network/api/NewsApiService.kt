@@ -22,7 +22,7 @@ data class ApiNewsItem(
 )
 
 interface NewsApiService {
-    @GET("api/v1/news/all")
+    @GET("news/top")
     suspend fun getNews(
         @Query("api_token") apiKey: String,
         @Query("limit") limit: Int,
@@ -30,7 +30,7 @@ interface NewsApiService {
         @Query("search") search: String? = null
     ): Response<NewsApiResponse>
 
-    @GET("api/v1/news/similar/{uuid}")
+    @GET("news/uuid/{uuid}/similar")
     suspend fun getSimilarNews(
         @Path("uuid") uuid: String,
         @Query("api_token") apiKey: String

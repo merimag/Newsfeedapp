@@ -1,4 +1,4 @@
-package etf.ri.rma.newsfeedapp.screen // Prilagodite package name ako je drugačiji
+package etf.ri.rma.newsfeedapp.screen
 
 import android.os.Build
 import android.util.Log
@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,9 +42,10 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.filled.Search
+import etf.ri.rma.newsfeedapp.data.Constants
 
 
-// Vaša FilterChips funkcija je ovdje (bez promjena u odnosu na prethodnu verziju)
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FilterChips(
@@ -55,7 +57,7 @@ fun FilterChips(
     val odabranaLabela = Color.White
     val dugme = if (isSystemInDarkTheme()) Crna else Narandzasta
     val neodabranaLabela = Color.White
-    val categories = listOf("Sve", "Politika", "Sport", "Ekonomija", "Tehnologija", "Nauka", "Zdravlje", "Zabava")
+    val categories = Constants.UI_CATEGORIES
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 100.dp),
@@ -114,7 +116,7 @@ fun FilterChips(
 }
 
 
-// --- NewsFeedScreen Composable ---
+
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,39 +125,47 @@ fun NewsFeedScreen(navController: NavController) {
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    val featuredNewsItems = remember { mutableStateListOf<NewsItem>() }
-    val regularNewsItems = remember { mutableStateListOf<NewsItem>() }
+    val newsItems = remember { mutableStateListOf<NewsItem>() }
 
     val coroutineScope = rememberCoroutineScope()
     val newsDao = remember { NewsDAO() }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val onSearchClicked = {
+        if (searchQuery.isNotBlank()) {
+            coroutineScope.launch {
+                isLoading = true
+                errorMessage = null
+                try {
+                    val results = newsDao.searchNews(searchQuery)
+                    newsItems.clear()
+                    newsItems.addAll(results)
+                } catch (e: Exception) {
+                    errorMessage = "Greška: ${e.message}"
+                } finally {
+                    isLoading = false
+                }
+            }
+        }
+    }
 
     val fetchAndApplyFilters: suspend () -> Unit = {
         isLoading = true
         errorMessage = null
         try {
-            val allNews = newsDao.getAllStories()
-
-            val sortedNews = allNews.sortedByDescending {
-                try {
-                    LocalDate.parse(it.publishedDate, DateTimeFormatter.ofPattern("dd-MM-yyyy"))
-                } catch (e: DateTimeParseException) {
-                    LocalDate.MIN
-                }
-            }
-
-            val categoryFilteredNews = if (FilterState.selectedCategory.value == "Sve") {
-                sortedNews
+            val initialNewsList = if (FilterState.selectedCategory.value == "Sve") {
+                newsDao.getAllStories()
             } else {
-                sortedNews.filter { it.category.equals(FilterState.selectedCategory.value, ignoreCase = true) }
+                newsDao.getTopStoriesByCategory(FilterState.selectedCategory.value)
             }
 
             val queryFilteredNews = if (FilterState.searchQuery.value.isNotBlank()) {
-                categoryFilteredNews.filter {
+                initialNewsList.filter {
                     it.title.contains(FilterState.searchQuery.value, ignoreCase = true) ||
                             it.snippet.contains(FilterState.searchQuery.value, ignoreCase = true)
                 }
             } else {
-                categoryFilteredNews
+                initialNewsList
             }
 
             val dateRangeFilteredNews = FilterState.dateRange.value?.let { range ->
@@ -193,18 +203,16 @@ fun NewsFeedScreen(navController: NavController) {
                 dateRangeFilteredNews
             }
 
-            val allFeatured = finalFilteredNews.filter { it.isFeatured }
-            val allRegular = finalFilteredNews.filter { !it.isFeatured }
-
-            featuredNewsItems.clear()
-            regularNewsItems.clear()
-
-            if (FilterState.showFeaturedOnly.value) {
-                regularNewsItems.addAll(allFeatured)
-            } else {
-                featuredNewsItems.addAll(allFeatured.take(2))
-                regularNewsItems.addAll(allRegular)
+            val sortedNews = finalFilteredNews.sortedByDescending {
+                try {
+                    LocalDate.parse(it.publishedDate, DateTimeFormatter.ofPattern("dd-MM-yyyy"))
+                } catch (e: DateTimeParseException) {
+                    LocalDate.MIN
+                }
             }
+
+            newsItems.clear()
+            newsItems.addAll(sortedNews)
 
         } catch (e: Exception) {
             errorMessage = "Greška pri učitavanju vijesti: ${e.localizedMessage}"
@@ -213,10 +221,8 @@ fun NewsFeedScreen(navController: NavController) {
             isLoading = false
         }
     }
-
     LaunchedEffect(
         FilterState.selectedCategory.value,
-        FilterState.showFeaturedOnly.value,
         FilterState.searchQuery.value,
         FilterState.dateRange.value,
         FilterState.unwantedWords.toList()
@@ -236,16 +242,10 @@ fun NewsFeedScreen(navController: NavController) {
             TopAppBar(
                 title = { Text("News Feed") },
                 actions = {
-                    IconButton(
-                        onClick = onRefresh,
-                        modifier = Modifier.testTag("refresh_button")
-                    ) {
+                    IconButton(onClick = onRefresh, modifier = Modifier.testTag("refresh_button")) {
                         Icon(Icons.Default.Refresh, contentDescription = "Osvježi")
                     }
-                    IconButton(
-                        onClick = { navController.navigate("/filter") },
-                        modifier = Modifier.testTag("filter_button")
-                    ) {
+                    IconButton(onClick = { navController.navigate("/filter") }, modifier = Modifier.testTag("filter_button")) {
                         Icon(Icons.Default.Tune, contentDescription = "Filteri")
                     }
                 }
@@ -258,19 +258,13 @@ fun NewsFeedScreen(navController: NavController) {
                 .padding(paddingValues)
         ) {
             if (isLoading) {
-                LinearProgressIndicator(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(4.dp)
-                )
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(4.dp))
             }
             errorMessage?.let { message ->
                 Text(
                     text = message,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
                     textAlign = TextAlign.Center
                 )
             }
@@ -283,38 +277,26 @@ fun NewsFeedScreen(navController: NavController) {
             ) {
                 navController.navigate("/filter")
             }
-
-            if (featuredNewsItems.isNotEmpty() && !FilterState.showFeaturedOnly.value) {
-                Text(
-                    text = "Istaknute vijesti",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Pretraži (npr. 'sport I politika')") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
                 )
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 250.dp)
-                        .padding(horizontal = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(featuredNewsItems, key = { it.uuid }) { news ->
-                        FeaturedNewsCard(vijest = news) {
-                            navController.navigate("/details/${news.uuid}") {
-                                popUpTo("/home") { inclusive = false }
-                            }
-                        }
-                    }
+                IconButton(onClick = onSearchClicked) {
+                    Icon(Icons.Default.Search, contentDescription = "Pretraži")
                 }
-                Divider(modifier = Modifier.padding(vertical = 8.dp))
             }
 
-            if (regularNewsItems.isEmpty() && !isLoading && errorMessage == null && !featuredNewsItems.isNotEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
+            if (newsItems.isEmpty() && !isLoading && errorMessage == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = "Nema rezultata za odabrane filtere.",
                         style = MaterialTheme.typography.headlineSmall,
@@ -325,7 +307,7 @@ fun NewsFeedScreen(navController: NavController) {
                 }
             } else {
                 NewsList(
-                    vijesti = regularNewsItems,
+                    vijesti = newsItems,
                     odabranaKategorija = FilterState.selectedCategory.value,
                     onNewsClick = { newsId ->
                         navController.navigate("/details/$newsId") {

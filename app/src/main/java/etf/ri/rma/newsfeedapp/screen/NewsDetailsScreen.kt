@@ -25,6 +25,7 @@ import etf.ri.rma.newsfeedapp.ui.theme.BeharBijela
 import etf.ri.rma.newsfeedapp.ui.theme.Narandzasta
 import kotlinx.coroutines.launch
 
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @RequiresApi(Build.VERSION_CODES.O)
 @Composable
@@ -250,3 +251,5 @@ fun NewsDetailsScreen(
         }
     }
 }
+
+
