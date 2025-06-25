@@ -1,9 +1,13 @@
 package etf.ri.rma.newsfeedapp.screen // Prilagodite package name ako je drugačiji
 
+import android.Manifest
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.annotation.RequiresPermission
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+<<<<<<< Updated upstream
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+=======
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+>>>>>>> Stashed changes
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -20,28 +28,35 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import etf.ri.rma.newsfeedapp.data.Constants
+import etf.ri.rma.newsfeedapp.data.NewsDatabase
 import etf.ri.rma.newsfeedapp.data.network.NewsDAO
 import etf.ri.rma.newsfeedapp.model.NewsItem
 import etf.ri.rma.newsfeedapp.ui.theme.Crna
 import etf.ri.rma.newsfeedapp.ui.theme.Narandzasta
+import etf.ri.rma.newsfeedapp.util.ConnectivityUtil
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+<<<<<<< Updated upstream
 import androidx.compose.foundation.lazy.LazyColumn
 
+=======
+>>>>>>> Stashed changes
 
 // Vaša FilterChips funkcija je ovdje (bez promjena u odnosu na prethodnu verziju)
 @OptIn(ExperimentalLayoutApi::class)
@@ -112,9 +127,12 @@ fun FilterChips(
         }
     }
 }
+<<<<<<< Updated upstream
 
 
 // --- NewsFeedScreen Composable ---
+=======
+>>>>>>> Stashed changes
 @RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,17 +140,55 @@ fun NewsFeedScreen(navController: NavController) {
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+<<<<<<< Updated upstream
 
     val featuredNewsItems = remember { mutableStateListOf<NewsItem>() }
     val regularNewsItems = remember { mutableStateListOf<NewsItem>() }
 
     val coroutineScope = rememberCoroutineScope()
     val newsDao = remember { NewsDAO() }
+=======
+    val newsItems = remember { mutableStateListOf<NewsItem>() }
+    val coroutineScope = rememberCoroutineScope()
+    var searchQuery by remember { mutableStateOf("") }
 
-    val fetchAndApplyFilters: suspend () -> Unit = {
+    val context = LocalContext.current
+    val savedNewsDAO = remember { NewsDatabase.getInstance(context).savedNewsDAO() }
+    val newsDao = remember { NewsDAO(savedNewsDAO) }
+
+    val onSearchClicked = {
+        if (searchQuery.isNotBlank()) {
+            coroutineScope.launch {
+                isLoading = true
+                errorMessage = null
+                try {
+                    val isOnline = ConnectivityUtil.isOnline(context)
+                    val results = if (isOnline) {
+                        newsDao.searchNews(searchQuery)
+                    } else {
+                        val allSavedNews = savedNewsDAO.allNews()
+                        allSavedNews.filter {
+                            it.title.contains(searchQuery, ignoreCase = true)
+                        }
+                    }
+                    newsItems.clear()
+                    newsItems.addAll(results)
+                } catch (e: Exception) {
+                    errorMessage = "Greška prilikom pretrage: ${e.message}"
+                } finally {
+                    isLoading = false
+                }
+            }
+        }
+    }
+>>>>>>> Stashed changes
+
+    @RequiresPermission(Manifest.permission.ACCESS_NETWORK_STATE)
+    suspend fun fetchAndApplyFilters() {
         isLoading = true
         errorMessage = null
         try {
+<<<<<<< Updated upstream
             val allNews = newsDao.getAllStories()
 
             val sortedNews = allNews.sortedByDescending {
@@ -147,6 +203,24 @@ fun NewsFeedScreen(navController: NavController) {
                 sortedNews
             } else {
                 sortedNews.filter { it.category.equals(FilterState.selectedCategory.value, ignoreCase = true) }
+=======
+            val isOnline = ConnectivityUtil.isOnline(context)
+            val initialNewsList: List<NewsItem>
+
+            if (isOnline) {
+                initialNewsList = if (FilterState.selectedCategory.value == "Sve") {
+                    newsDao.searchNews("")
+                } else {
+                    newsDao.getTopStoriesByCategory(FilterState.selectedCategory.value)
+                }
+            } else {
+                errorMessage = "Nema internet konekcije. Prikazuju se sačuvane vijesti."
+                initialNewsList = if (FilterState.selectedCategory.value == "Sve") {
+                    savedNewsDAO.allNews()
+                } else {
+                    savedNewsDAO.getNewsWithCategory(FilterState.selectedCategory.value)
+                }
+>>>>>>> Stashed changes
             }
 
             val queryFilteredNews = if (FilterState.searchQuery.value.isNotBlank()) {
@@ -193,8 +267,19 @@ fun NewsFeedScreen(navController: NavController) {
                 dateRangeFilteredNews
             }
 
+<<<<<<< Updated upstream
             val allFeatured = finalFilteredNews.filter { it.isFeatured }
             val allRegular = finalFilteredNews.filter { !it.isFeatured }
+=======
+
+            val sortedNews = finalFilteredNews.sortedByDescending {
+                try {
+                    LocalDate.parse(it.publishedDate, DateTimeFormatter.ofPattern("dd-MM-yyyy"))
+                } catch (e: DateTimeParseException) {
+                    LocalDate.MIN
+                }
+            }
+>>>>>>> Stashed changes
 
             featuredNewsItems.clear()
             regularNewsItems.clear()
@@ -208,7 +293,7 @@ fun NewsFeedScreen(navController: NavController) {
 
         } catch (e: Exception) {
             errorMessage = "Greška pri učitavanju vijesti: ${e.localizedMessage}"
-            Log.e("NewsFeedScreen", "Error fetching and filtering news: ${e.message}", e)
+            Log.e("NewsFeedScreen", "Error fetching/filtering", e)
         } finally {
             isLoading = false
         }
@@ -228,6 +313,7 @@ fun NewsFeedScreen(navController: NavController) {
     val onRefresh: () -> Unit = {
         coroutineScope.launch {
             FilterState.resetFilters()
+            fetchAndApplyFilters()
         }
     }
 
@@ -242,10 +328,14 @@ fun NewsFeedScreen(navController: NavController) {
                     ) {
                         Icon(Icons.Default.Refresh, contentDescription = "Osvježi")
                     }
+<<<<<<< Updated upstream
                     IconButton(
                         onClick = { navController.navigate("/filter") },
                         modifier = Modifier.testTag("filter_button")
                     ) {
+=======
+                    IconButton(onClick = { navController.navigate("filter") }, modifier = Modifier.testTag("filter_button")) {
+>>>>>>> Stashed changes
                         Icon(Icons.Default.Tune, contentDescription = "Filteri")
                     }
                 }
@@ -267,10 +357,15 @@ fun NewsFeedScreen(navController: NavController) {
             errorMessage?.let { message ->
                 Text(
                     text = message,
+<<<<<<< Updated upstream
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(8.dp),
+=======
+                    color = if(message.startsWith("Greška")) MaterialTheme.colorScheme.error else Color.Gray,
+                    modifier = Modifier.fillMaxWidth().padding(8.dp),
+>>>>>>> Stashed changes
                     textAlign = TextAlign.Center
                 )
             }
@@ -279,7 +374,11 @@ fun NewsFeedScreen(navController: NavController) {
                 selectedCategory = FilterState.selectedCategory.value,
                 onCategorySelected = { category ->
                     FilterState.selectedCategory.value = category
+                },
+                onMoreFiltersClick = {
+                    navController.navigate("filter")
                 }
+<<<<<<< Updated upstream
             ) {
                 navController.navigate("/filter")
             }
@@ -290,6 +389,21 @@ fun NewsFeedScreen(navController: NavController) {
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+=======
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Pretraži (npr. 'sport I politika')") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+>>>>>>> Stashed changes
                 )
                 LazyColumn(
                     modifier = Modifier
@@ -328,9 +442,7 @@ fun NewsFeedScreen(navController: NavController) {
                     vijesti = regularNewsItems,
                     odabranaKategorija = FilterState.selectedCategory.value,
                     onNewsClick = { newsId ->
-                        navController.navigate("/details/$newsId") {
-                            popUpTo("/home") { inclusive = false }
-                        }
+                        navController.navigate("details/$newsId")
                     }
                 )
             }

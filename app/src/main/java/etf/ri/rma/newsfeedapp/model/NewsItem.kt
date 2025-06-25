@@ -10,6 +10,6 @@ data class NewsItem(
     var isFeatured: Boolean,
     val source: String,
     val publishedDate: String,
-    var imageTags: List<String>? = emptyList()
-)
+    var imageTags: List<Tags> =emptyList()
 
+)

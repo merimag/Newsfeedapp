@@ -1,0 +1,24 @@
+package etf.ri.rma.newsfeedapp.util
+
+import android.Manifest
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.annotation.RequiresPermission
+
+object ConnectivityUtil {
+    @RequiresPermission(Manifest.permission.ACCESS_NETWORK_STATE)
+    fun isOnline(context: Context): Boolean {
+        val connectivityManager =
+            context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = connectivityManager.activeNetwork ?: return false // Sigurnija provjera
+        val capabilities =
+            connectivityManager.getNetworkCapabilities(network) ?: return false // Sigurnija provjera
+        return when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> true
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> true
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> true
+            else -> false
+        }
+    }
+}
