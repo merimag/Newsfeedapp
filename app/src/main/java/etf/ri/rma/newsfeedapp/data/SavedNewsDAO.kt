@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import etf.ri.rma.newsfeedapp.model.TagsEntity
 import etf.ri.rma.newsfeedapp.model.*
 
 @Dao
@@ -12,113 +13,106 @@ interface SavedNewsDAO {
 
     @Transaction
     @Query("SELECT * FROM News")
-    suspend fun getInternalAllNewsWithTags(): List<NewsWithTags>
+    fun getAllNewsWithTagsEntities(): List<NewsWithTags>
+
+    fun allNews(): List<NewsItem> {
+        return getAllNewsWithTagsEntities().map { mapToNewsItem(it) }
+    }
 
     @Transaction
     @Query("SELECT * FROM News WHERE category = :category")
-    suspend fun getInternalNewsWithCategoryWithTags(category: String): List<NewsWithTags>
+    fun getNewsWithTagsEntitiesByCategory(category: String): List<NewsWithTags>
 
-    @Transaction
-    @Query("SELECT * FROM News N INNER JOIN NewsTags NT ON N.id = NT.newsId INNER JOIN Tags T ON NT.tagsId = T.id WHERE T.value IN (:tags) ORDER BY N.publishedDate DESC")
-    suspend fun getInternalSimilarNewsWithTags(tags: List<String>): List<NewsWithTags>
-
-    @Query("SELECT * FROM News WHERE uuid = :uuid LIMIT 1")
-    suspend fun getNewsByUuid(uuid: String): News?
-
-    @Query("SELECT * FROM News WHERE id = :newsId LIMIT 1")
-    suspend fun getNewsById(newsId: Int): News?
-
-    @Query("SELECT * FROM News WHERE title = :title LIMIT 1")
-    suspend fun getNewsByTitle(title: String): News?
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertNewsEntity(news: News): Long
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertTagEntity(tag: Tags): Long
-
-    @Query("SELECT * FROM Tags WHERE value = :value LIMIT 1")
-    suspend fun getTagByValue(value: String): Tags?
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertNewsTagCrossRef(crossRef: NewsTags)
-
-    @Query("SELECT T.value FROM Tags T INNER JOIN NewsTags NT ON T.id = NT.tagsId WHERE NT.newsId = :newsId")
-    suspend fun getTagsForNewsId(newsId: Int): List<String>
-
-
-
-    private fun newsEntityToNewsItem(newsWithTags: NewsWithTags): NewsItem {
-        return NewsItem(
-            uuid = newsWithTags.news.uuid,
-            title = newsWithTags.news.title,
-            snippet = "",
-            category = newsWithTags.news.category,
-            imageUrl = "",
-            isFeatured = false,
-            publishedDate = newsWithTags.news.publishedDate,
-            source = newsWithTags.news.source.toString(),
-            imageTags = newsWithTags.tags
-        )
-    }
-
-    private fun newsItemToNewsEntity(newsItem: NewsItem): News {
-        return News(
-            uuid = newsItem.uuid,
-            title = newsItem.title,
-            category = newsItem.category,
-            source = newsItem.source,
-            publishedDate = newsItem.publishedDate
-        )
-    }
-
-
-    @Transaction
-    suspend fun saveNews(newsItem: NewsItem): Boolean {
-        val newsEntity = newsItemToNewsEntity(newsItem)
-        if (getNewsByUuid(newsEntity.uuid) == null) {
-            insertNewsEntity(newsEntity)
-            return true
+    fun getNewsWithCategory(category: String): List<NewsItem> {
+        val newsWithTags = if (category.equals("All", ignoreCase = true)) {
+            getAllNewsWithTagsEntities()
+        } else {
+            getNewsWithTagsEntitiesByCategory(category)
         }
-        return false
-    }
-
-    suspend fun allNews(): List<NewsItem> {
-        return getInternalAllNewsWithTags().map { newsWithTags ->
-            newsEntityToNewsItem(newsWithTags)
-        }
-    }
-
-    suspend fun getNewsWithCategory(category: String): List<NewsItem> {
-        return getInternalNewsWithCategoryWithTags(category).map { newsWithTags ->
-            newsEntityToNewsItem(newsWithTags)
-        }
-    }
-
-    suspend fun getSimilarNews(tags: List<String>): List<NewsItem> {
-        return getInternalSimilarNewsWithTags(tags).map { newsWithTags ->
-            newsEntityToNewsItem(newsWithTags)
-        }
+        return newsWithTags.map { mapToNewsItem(it) }
     }
 
     @Transaction
-    suspend fun addTags(tags: List<String>, newsId: Int): Int {
-        var newTagsCount = 0
-        val newsItem = getNewsById(newsId) ?: return 0
+    @Query("SELECT * FROM News n JOIN NewsTags nt ON n.id = nt.newsId JOIN Tags t ON nt.tagsId = t.id WHERE t.value IN (:tags) ORDER BY n.publishedDate DESC")
+    fun getSimilarNewsWithTagsEntities(tags: List<String>): List<NewsWithTags>
 
-        tags.forEach { tagValue ->
-            var tag = getTagByValue(tagValue)
-            if (tag == null) {
-                val newTagId = insertTagEntity(Tags(value = tagValue))
-                tag = Tags(id = newTagId, value = tagValue)
-                newTagsCount++
+    fun getSimilarNews(tags: List<String>): List<NewsItem> {
+        return getSimilarNewsWithTagsEntities(tags)
+            .distinctBy { it.news.uuid }
+            .map { newsWithTags ->
+                val allTagsForNews = getTags(newsWithTags.news.id)
+                mapToNewsItem(newsWithTags).apply {
+                    imageTags = allTagsForNews.map { Tags(value = it, confidence = 0.0) }
+                }
             }
-            insertNewsTagCrossRef(NewsTags(newsId = newsItem.id, tagsId = tag.id))
+    }
+
+    @Query("SELECT value FROM Tags t JOIN NewsTags nt ON t.id = nt.tagsId WHERE nt.newsId = :newsId")
+    fun getTags(newsId: Int): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertNews(news: News): Long
+
+    @Query("SELECT id FROM News WHERE uuid = :uuid")
+    fun getNewsIdByUuid(uuid: String): Int?
+
+    @Transaction
+    fun saveNews(news: NewsItem): Boolean {
+        if (getNewsIdByUuid(news.uuid) != null) {
+            return false
+        }
+        insertNews(
+            News(
+                uuid = news.uuid,
+                title = news.title,
+                snippet = news.snippet,
+                imageUrl = news.imageUrl,
+                isFeatured = news.isFeatured,
+                source = news.source,
+                category = news.category,
+                publishedDate = news.publishedDate
+            )
+        )
+        return true
+    }
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertTag(tag: TagsEntity): Long
+
+    @Query("SELECT id FROM Tags WHERE value = :tagValue")
+    fun getTagId(tagValue: String): Int?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    fun insertNewsTag(newsTag: NewsTags)
+
+    @Transaction
+    fun addTags(tags: List<String>, newsId: Int): Int {
+        var newTagsCount = 0
+        val existingTagsForNews = getTags(newsId)
+        tags.forEach { tagValue ->
+            if (!existingTagsForNews.contains(tagValue)) {
+                var tagId = getTagId(tagValue)
+                if (tagId == null) {
+                    tagId = insertTag(TagsEntity(value = tagValue)).toInt()
+                    newTagsCount++
+                }
+                insertNewsTag(NewsTags(newsId = newsId, tagsId = tagId))
+            }
         }
         return newTagsCount
     }
 
-    suspend fun getTags(newsId: Int): List<String> {
-        return getTagsForNewsId(newsId)
+    private fun mapToNewsItem(newsWithTags: NewsWithTags): NewsItem {
+        return NewsItem(
+            uuid = newsWithTags.news.uuid,
+            title = newsWithTags.news.title,
+            snippet = newsWithTags.news.snippet,
+            imageUrl = newsWithTags.news.imageUrl,
+            isFeatured = newsWithTags.news.isFeatured,
+            source = newsWithTags.news.source,
+            category = newsWithTags.news.category,
+            publishedDate = newsWithTags.news.publishedDate,
+            imageTags = newsWithTags.tags.map { Tags(value = it.value, confidence = 0.0) }
+        )
     }
 }

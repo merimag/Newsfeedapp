@@ -1,28 +1,17 @@
 package etf.ri.rma.newsfeedapp.data.network
 
-<<<<<<< Updated upstream
-=======
 import android.os.Build
 import androidx.annotation.RequiresApi
-import etf.ri.rma.newsfeedapp.data.Constants
 import etf.ri.rma.newsfeedapp.data.SavedNewsDAO
->>>>>>> Stashed changes
 import etf.ri.rma.newsfeedapp.data.network.api.NewsApiService
 import etf.ri.rma.newsfeedapp.data.network.exception.InvalidUUIDException
 import etf.ri.rma.newsfeedapp.model.NewsItem
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
-<<<<<<< Updated upstream
-import java.util.concurrent.ConcurrentHashMap
-import java.util.UUID
-import etf.ri.rma.newsfeedapp.data.network.exception.InvalidUUIDException
-=======
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.*
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
->>>>>>> Stashed changes
-
 
 class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
     companion object {
@@ -44,16 +33,7 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
         this.newsApiService = apiService
     }
 
-<<<<<<< Updated upstream
-    init {
-        NewsData.getAllNews().forEach {
-            allFetchedNews[it.uuid] = it
-        }
-    }
-
-=======
     @RequiresApi(Build.VERSION_CODES.O)
->>>>>>> Stashed changes
     suspend fun getTopStoriesByCategory(category: String): List<NewsItem> {
         val normalizedCategory = when (category.lowercase()) {
             "general" -> "general"
@@ -66,7 +46,7 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
             "politics", "politika" -> "politics"
             "food" -> "food"
             "travel" -> "travel"
-            else -> throw IllegalArgumentException("Invalid category: $category. Must be one of general | science | sports | business | health | entertainment | tech | politics | food | travel")
+            else -> throw IllegalArgumentException("Invalid category: $category")
         }
 
         val currentTime = System.currentTimeMillis()
@@ -85,8 +65,6 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
         if (response.isSuccessful) {
             val apiNewsItems = response.body()?.data ?: emptyList()
             val newsItems = apiNewsItems.map { apiNewsItem ->
-<<<<<<< Updated upstream
-=======
                 val formattedDate = try {
                     apiNewsItem.publishedAt?.let {
                         val apiFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME
@@ -95,27 +73,17 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
                     } ?: ""
                 } catch (e: Exception) { "" }
 
->>>>>>> Stashed changes
                 NewsItem(
                     uuid = apiNewsItem.uuid,
                     title = apiNewsItem.title,
                     snippet = apiNewsItem.snippet,
                     imageUrl = apiNewsItem.imageUrl,
                     category = apiNewsItem.categories?.firstOrNull() ?: normalizedCategory,
-<<<<<<< Updated upstream
                     isFeatured = true,
                     source = apiNewsItem.source.toString(),
-                    publishedDate = apiNewsItem.publishedAt?.substringBefore(" ") ?: "",
-                    imageTags = null
-                ).also {
-                    allFetchedNews[it.uuid] = it
-                }
-=======
                     publishedDate = formattedDate,
-                    isFeatured = true, // Top priče su "featured"
-                    source = apiNewsItem.source.toString()
+                    imageTags = emptyList()
                 )
->>>>>>> Stashed changes
             }
             newsItems.forEach { savedNewsDAO.saveNews(it) }
             topStoriesCache[normalizedCategory] = Pair(currentTime, newsItems)
@@ -145,8 +113,9 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
                     imageUrl = apiNewsItem.imageUrl,
                     category = apiNewsItem.categories?.firstOrNull() ?: "general",
                     publishedDate = apiNewsItem.publishedAt?.substringBefore("T") ?: "",
-                    isFeatured = false, // Slične vijesti nisu "featured"
-                    source = apiNewsItem.source.toString()
+                    isFeatured = false,
+                    source = apiNewsItem.source.toString(),
+                    imageTags = emptyList()
                 )
             }
             newsItems.forEach { savedNewsDAO.saveNews(it) }
@@ -155,8 +124,6 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
             throw Exception("Failed to fetch similar stories for uuid $uuid: ${response.errorBody()?.string()}")
         }
     }
-<<<<<<< Updated upstream
-=======
 
     @RequiresApi(Build.VERSION_CODES.O)
     suspend fun searchNews(searchString: String): List<NewsItem> {
@@ -189,7 +156,8 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
                     category = apiNewsItem.categories?.firstOrNull() ?: "general",
                     publishedDate = formattedDate,
                     isFeatured = false,
-                    source = apiNewsItem.source.toString()
+                    source = apiNewsItem.source.toString(),
+                    imageTags = emptyList()
                 )
             }
             newsItems.forEach { savedNewsDAO.saveNews(it) }
@@ -198,7 +166,6 @@ class NewsDAO(private val savedNewsDAO: SavedNewsDAO) {
             throw Exception("Pretraga neuspješna: ${response.errorBody()?.string()}")
         }
     }
->>>>>>> Stashed changes
 
     private fun isValidUUID(uuidString: String): Boolean {
         return try {

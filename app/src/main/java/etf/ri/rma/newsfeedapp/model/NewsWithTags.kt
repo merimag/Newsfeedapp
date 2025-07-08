@@ -8,13 +8,13 @@ data class NewsWithTags(
     @Embedded val news: News,
     @Relation(
         parentColumn = "id",
-        entity = Tags::class,
         entityColumn = "id",
         associateBy = Junction(
             value = NewsTags::class,
             parentColumn = "newsId",
             entityColumn = "tagsId"
-        )
+        ),
+        entity = TagsEntity::class
     )
-    val tags: List<Tags>
+    val tags: List<TagsEntity>
 )

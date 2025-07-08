@@ -30,7 +30,7 @@ fun NewsList(
     LazyColumn(
         modifier = Modifier.testTag("news_list"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
-        contentPadding = PaddingValues(vertical = 8.dp) // Dodajte malo paddinga
+        contentPadding = PaddingValues(vertical = 8.dp)
     ) {
         if (vijesti.isEmpty()) {
             item {
@@ -39,7 +39,7 @@ fun NewsList(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp)
-                        .height(200.dp), // Dajte joj neku visinu
+                        .height(200.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(

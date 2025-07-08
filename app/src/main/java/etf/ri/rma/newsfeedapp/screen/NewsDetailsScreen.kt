@@ -1,10 +1,9 @@
 package etf.ri.rma.newsfeedapp.screen
 
-import android.Manifest
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
-import androidx.annotation.RequiresPermission
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -38,14 +37,13 @@ fun NewsDetailsScreen(
     navController: NavController,
 ) {
     val context = LocalContext.current
-    val savedNewsDAO = remember { NewsDatabase.getInstance(context).savedNewsDAO() }
+    val savedNewsDAO = remember { NewsDatabase.getDatabase(context).savedNewsDAO() }
     val newsDAO = remember { NewsDAO(savedNewsDAO) }
     val imagaDAO = remember { ImagaDAO(savedNewsDAO) }
 
     var newsItem by remember { mutableStateOf<NewsItem?>(null) }
     var imageTags by remember { mutableStateOf<List<String>>(emptyList()) }
     var similarNews by remember { mutableStateOf<List<NewsItem>>(emptyList()) }
-
     var isLoading by remember { mutableStateOf(true) }
     var dataError by remember { mutableStateOf<String?>(null) }
 
@@ -60,18 +58,24 @@ fun NewsDetailsScreen(
             try {
                 val itemFromDb = savedNewsDAO.allNews().find { it.uuid == newsId }
                 if (itemFromDb == null) {
-                    dataError = "Vijest nije pronađena u lokalnoj bazi."
+                    dataError = "Vijest sa ID-em '$newsId' nije pronađena u lokalnoj bazi."
                     isLoading = false
                     return@launch
                 }
                 newsItem = itemFromDb
 
+                val newsDbId = savedNewsDAO.getNewsIdByUuid(newsId)
+                if (newsDbId == null) {
+                    dataError = "Greška: ID vijesti nije konzistentan u bazi."
+                    isLoading = false
+                    return@launch
+                }
 
-                val tagsFromDb = savedNewsDAO.getTags(savedNewsDAO.getNewsByUuid(newsId)!!.id)
+                val tagsFromDb = savedNewsDAO.getTags(newsDbId)
                 if (tagsFromDb.isNotEmpty()) {
                     imageTags = tagsFromDb
                 } else if (isOnline && !itemFromDb.imageUrl.isNullOrBlank()) {
-                    imageTags = imagaDAO.getTags(itemFromDb.imageUrl, savedNewsDAO.getNewsByUuid(newsId)!!.id)
+                    imageTags = imagaDAO.getTags(itemFromDb.imageUrl, newsDbId)
                 }
 
                 if (isOnline) {
@@ -140,28 +144,17 @@ fun NewsDetailsScreen(
                             text = news.title,
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("details_title")
+                            modifier = Modifier.fillMaxWidth().testTag("details_title")
                         )
                     }
 
                     item {
                         Column {
-                            Text(
-                                text = "Kategorija: ${news.category}",
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                            Text("Kategorija: ${news.category}", style = MaterialTheme.typography.labelMedium)
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Izvor: ${news.source}",
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                            Text("Izvor: ${news.source}", style = MaterialTheme.typography.labelMedium)
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "Datum objave: ${news.publishedDate}",
-                                style = MaterialTheme.typography.labelMedium
-                            )
+                            Text("Datum objave: ${news.publishedDate}", style = MaterialTheme.typography.labelMedium)
                         }
                     }
 
@@ -175,11 +168,7 @@ fun NewsDetailsScreen(
 
                     item {
                         Column {
-                            Text(
-                                text = "Tagovi slike:",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("Tagovi slike:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(8.dp))
                             if (imageTags.isNotEmpty()) {
                                 FlowRow(
@@ -199,16 +188,20 @@ fun NewsDetailsScreen(
 
                     item {
                         Column {
-                            Text(
-                                text = "Slične vijesti:",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("Slične vijesti:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(8.dp))
                             if (similarNews.isNotEmpty()) {
                                 similarNews.forEach { similarItem ->
-                                    StandardNewsCard(vijest = similarItem) {
-                                        navController.navigate("/details/${similarItem.uuid}")
+                                    OutlinedCard(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { navController.navigate("details/${similarItem.uuid}") }
+                                    ) {
+                                        Text(
+                                            text = similarItem.title,
+                                            modifier = Modifier.padding(16.dp),
+                                            style = MaterialTheme.typography.bodyLarge
+                                        )
                                     }
                                     Spacer(modifier = Modifier.height(8.dp))
                                 }
@@ -221,29 +214,14 @@ fun NewsDetailsScreen(
                     item {
                         Button(
                             onClick = { navController.popBackStack() },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 16.dp)
-                                .testTag("details_close_button"),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Narandzasta,
-                                contentColor = BeharBijela
-                            )
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).testTag("details_close_button"),
+                            colors = ButtonDefaults.buttonColors(containerColor = Narandzasta, contentColor = BeharBijela)
                         ) {
                             Text("Zatvori detalje")
                         }
                     }
                 }
             }
-            else -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Vijest sa ID-em '$newsId' nije pronađena.")
-                }
-            }
         }
     }
 }
-<<<<<<< Updated upstream
-=======
-
->>>>>>> Stashed changes
